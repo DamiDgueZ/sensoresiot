@@ -1,0 +1,137 @@
+:root {
+    --bg-canvas: #0b0f17;
+    --panel-border: #2b3445;
+}
+
+body {
+    background-color: var(--bg-canvas);
+    color: #e9eef7;
+}
+
+.max-w-1400 {
+    max-width: 1400px;
+}
+
+/* Foco visible para accesibilidad por teclado */
+button:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+    outline: 3px solid #38bdf8;
+    outline-offset: 2px;
+}
+
+/* Representación gráfica del teléfono */
+.phone-stage {
+    height: 128px;
+}
+
+.phone-device {
+    width: 68px;
+    height: 112px;
+    border-radius: 12px;
+    background: linear-gradient(160deg, #1b263b 0%, #0d1321 100%);
+    border: 2px solid #38bdf8;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+    transition: transform 80ms linear;
+    transform-style: preserve-3d;
+}
+
+.phone-notch {
+    width: 24px;
+    height: 4px;
+    border-radius: 999px;
+    background-color: #475569;
+}
+
+.phone-home {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid #64748b;
+}
+
+/* Brújula relativa */
+.compass-ring {
+    width: 112px;
+    height: 112px;
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.08) 0%, rgba(15, 23, 42, 0.95) 75%);
+}
+
+.compass-label {
+    position: absolute;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #94a3b8;
+}
+
+.compass-n {
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #38bdf8;
+}
+
+.compass-needle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 3px;
+    height: 40px;
+    background: linear-gradient(to top, #ef4444 0%, #38bdf8 100%);
+    transform: translate(-50%, -100%) rotate(0deg);
+    transform-origin: 50% 100%;
+    transition: transform 80ms linear;
+    border-radius: 999px;
+}
+
+.compass-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #f8fafc;
+    transform: translate(-50%, -50%);
+}
+
+/* Zona neutral e inclinación */
+.neutral-pad {
+    width: 112px;
+    height: 112px;
+    background: rgba(15, 23, 42, 0.92);
+}
+
+.neutral-deadzone {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 36px;
+    height: 36px;
+    border: 1px dashed rgba(34, 197, 94, 0.65);
+    transform: translate(-50%, -50%);
+}
+
+.neutral-dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    background-color: #22c55e;
+    border: 2px solid #f8fafc;
+    box-shadow: 0 0 10px rgba(34, 197, 94, 0.7);
+    transform: translate(-50%, -50%);
+    transition: transform 75ms linear;
+}
+
+/* Consola de eventos */
+.console-box {
+    height: 290px;
+    overflow-y: auto;
+    background-color: #05080f;
+}
+
+.log-entry:last-child {
+    border-bottom: none !important;
+}
