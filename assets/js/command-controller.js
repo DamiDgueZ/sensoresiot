@@ -120,16 +120,12 @@ export class CommandController {
     }
 
     /**
-     * Intenta armar el envío remoto. Exige estar fuera de modo local, tener habilitación mantenida
-     * activa y que la orientación actual esté en zona neutral.
+     * Intenta armar el envío remoto. Exige estar fuera de modo local, tener lecturas válidas,
+     * conexión WSS activa y que la orientación actual esté en zona neutral.
      */
     arm(snapshot, { hasSensors = true, hasWss = true } = {}) {
         if (this.localMode) {
             this.log('warn', 'Desactiva el Modo Local para armar el envío remoto.');
-            return false;
-        }
-        if (!this.holdActive) {
-            this.log('warn', 'Debes mantener presionada la habilitación para armar.');
             return false;
         }
         if (!hasSensors || !snapshot?.orientationFresh) {
@@ -154,19 +150,17 @@ export class CommandController {
             return false;
         }
 
+        this.holdActive = true;
         this.requireNeutralBeforeArm = false;
         this.setState(SYSTEM_STATES.ARMED, 'Sistema armado y en posición neutral');
-        this.log('ok', 'Sistema ARMADO. Mantén presionado para enviar movimientos.');
+        this.log('ok', 'Sistema ARMADO. Inclina o gira el teléfono para mover.');
         return true;
     }
 
     setHoldActive(pressed, snapshot = null, context = {}) {
-        this.holdActive = Boolean(pressed);
-
-        if (!this.holdActive) {
-            // Al soltar habilitación mantenida: desarmar y solicitar DETENER si hay canal disponible
+        if (!pressed) {
             if (!this.localMode && (this.state === SYSTEM_STATES.ARMED || this.state === SYSTEM_STATES.SENDING)) {
-                this.disarm('Habilitación mantenida soltada', context.canSendStop ?? true, true);
+                this.disarm('Desarmado por usuario', context.canSendStop ?? true, true);
             } else if (this.activeCommandKey && MOVEMENT_KEYS.has(this.activeCommandKey)) {
                 this.activeCommandKey = null;
             }
@@ -253,7 +247,6 @@ export class CommandController {
         if (!this.running) return;
         const now = typeof snapshot?.timestamp === 'number' ? snapshot.timestamp : performance.now();
 
-        // Pérdida o datos obsoletos de sensores mientras está armado o enviando
         const sensorsOk = Boolean(snapshot?.active && snapshot?.orientationFresh);
         if (!sensorsOk) {
             if (!this.localMode && (this.state === SYSTEM_STATES.ARMED || this.state === SYSTEM_STATES.SENDING)) {
@@ -270,7 +263,6 @@ export class CommandController {
             return;
         }
 
-        // Si no está armado y no está en modo local, no emite comandos de movimiento
         if (!this.localMode && this.state !== SYSTEM_STATES.ARMED && this.state !== SYSTEM_STATES.SENDING) {
             this.emitTelemetry({
                 gesture: 'DISARMED',
@@ -280,7 +272,6 @@ export class CommandController {
             return;
         }
 
-        // Evaluar sacudida vertical (suspende orientación durante pulso activo o ventana pendiente)
         const shakeRes = this.shakeDetector.update({
             motion: snapshot.motion,
             timestamp: now,
@@ -316,7 +307,6 @@ export class CommandController {
             score = oriRes.score;
         }
 
-        // Filtro temporal de estabilidad (DETENER inmediato; otros gestos requieren GESTURE_HOLD_MS)
         const holdMs = this.config.GESTURE_HOLD_MS ?? 250;
         let stableGesture = this.lastGesture;
         let stableCommand = rawCommand === 'DETENER' ? 'DETENER' : this.activeCommandKey;
@@ -345,7 +335,6 @@ export class CommandController {
             }
         }
 
-        // Regla de "un movimiento activo": si hay movimiento activo distinto, no superpone otro sin pasar por DETENER
         if (
             stableCommand &&
             MOVEMENT_KEYS.has(stableCommand) &&
@@ -368,7 +357,6 @@ export class CommandController {
             return;
         }
 
-        // En modo ARMADO: exige habilitación mantenida para movimientos continuos
         const canSendMove = this.state === SYSTEM_STATES.ARMED || this.state === SYSTEM_STATES.SENDING;
         if (!canSendMove) return;
 
@@ -377,10 +365,6 @@ export class CommandController {
                 this.activeCommandKey = null;
                 this._dispatchCommand('DETENER', `Estado/gesto ${stableGesture}`, { force: false, fromSafety: true });
             }
-            return;
-        }
-
-        if (!this.holdActive && MOVEMENT_KEYS.has(stableCommand)) {
             return;
         }
 
@@ -394,7 +378,6 @@ export class CommandController {
         const currentEpoch = this.epoch;
         const now = performance.now();
 
-        // Evitar duplicados inmediatos salvo DETENER de seguridad forzado
         if (!force && commandKey === this.lastSentCommandKey && (now - this.lastSentAt) < 180) {
             return;
         }
@@ -421,7 +404,7 @@ export class CommandController {
             }
 
             if (!this.localMode && this.state === SYSTEM_STATES.SENDING) {
-                this.setState(this.holdActive ? SYSTEM_STATES.ARMED : SYSTEM_STATES.DISARMED, `Enviado ${commandKey}`);
+                this.setState(SYSTEM_STATES.ARMED, `Enviado ${commandKey}`);
             }
         } catch (err) {
             if (currentEpoch !== this.epoch) {

@@ -89,48 +89,24 @@ class SensorIotApp {
         this.btnAplicarVehiculo?.addEventListener('click', () => this._applyVehicleId());
         this.btnLimpiarLog?.addEventListener('click', () => this.ui.clearLog());
 
-        // Habilitación mantenida con captura de puntero para evitar que el scroll suelte el armado
-        if (this.btnHoldArmar) {
-            let activePointerId = null;
+        // Armado / desarmado de un solo clic (modo interruptor sin mantener presionado)
+        this.btnHoldArmar?.addEventListener('click', () => {
+            const isArmed =
+                this.controller.state === SYSTEM_STATES.ARMED ||
+                this.controller.state === SYSTEM_STATES.SENDING;
 
-            const pressHandler = (e) => {
-                e.preventDefault();
-                if (activePointerId !== null) return;
-                activePointerId = e.pointerId;
-                try {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                } catch (_) {}
-
+            if (isArmed) {
+                this.controller.disarm('Desarmado por usuario', this.ws.status === 'connected', true);
+            } else {
                 const snap = this.sensors.getSnapshot();
                 this.controller.setHoldActive(true, snap, {
                     hasSensors: this.sensors.active && snap.orientationFresh,
                     hasWss: this.ws.status === 'connected',
                     canSendStop: this.ws.status === 'connected'
                 });
-                this._syncActionButtons();
-            };
-
-            const releaseHandler = (e) => {
-                if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) {
-                    return;
-                }
-                if (activePointerId !== null) {
-                    try {
-                        this.btnHoldArmar.releasePointerCapture(activePointerId);
-                    } catch (_) {}
-                    activePointerId = null;
-                }
-                this.controller.setHoldActive(false, this.sensors.getSnapshot(), {
-                    canSendStop: this.ws.status === 'connected'
-                });
-                this._syncActionButtons();
-            };
-
-            this.btnHoldArmar.addEventListener('pointerdown', pressHandler);
-            this.btnHoldArmar.addEventListener('pointerup', releaseHandler);
-            this.btnHoldArmar.addEventListener('pointercancel', releaseHandler);
-            this.btnHoldArmar.addEventListener('lostpointercapture', releaseHandler);
-        }
+            }
+            this._syncActionButtons();
+        });
 
         // Controles táctiles de mecanismos restantes del catálogo
         document.querySelectorAll('[data-cmd-key]').forEach((btn) => {
@@ -208,7 +184,6 @@ class SensorIotApp {
 
             this.commandCatalog.set(rawKey, cmdId);
 
-            // Alias habituales si el catálogo usa nombres descriptivos similares
             if (rawKey.includes('PALA') && rawKey.includes('SUB')) this.commandCatalog.set('GARRA_ARRIBA', cmdId);
             if (rawKey.includes('PALA') && rawKey.includes('BAJ')) this.commandCatalog.set('GARRA_ABAJO', cmdId);
             if (rawKey === 'AVANZAR') this.commandCatalog.set('ADELANTE', cmdId);
@@ -425,6 +400,9 @@ class SensorIotApp {
         const isLocal = this.controller.localMode;
         const wssConnected = this.ws.status === 'connected';
         const sensorsReady = this.sensors.active && this.sensors.getSnapshot().orientationFresh;
+        const isArmed =
+            this.controller.state === SYSTEM_STATES.ARMED ||
+            this.controller.state === SYSTEM_STATES.SENDING;
 
         if (this.btnSensores) {
             this.btnSensores.textContent = this.sensors.active ? 'Desactivar sensores' : 'Activar sensores';
@@ -434,13 +412,15 @@ class SensorIotApp {
         }
         if (this.btnHoldArmar) {
             this.btnHoldArmar.disabled = isLocal || !wssConnected || !sensorsReady;
+            this.btnHoldArmar.textContent = isArmed ? 'Desarmar sistema' : 'Armar sistema';
+            this.btnHoldArmar.className = isArmed ? 'btn btn-success fw-bold' : 'btn btn-outline-success';
         }
 
         const inlineState = document.getElementById('inline-estado-armado');
         if (inlineState) {
             inlineState.textContent = this.controller.state;
             inlineState.className = 'badge px-2 py-2 align-self-center ' + (
-                this.controller.state === SYSTEM_STATES.ARMED || this.controller.state === SYSTEM_STATES.SENDING
+                isArmed
                     ? 'bg-success text-dark'
                     : this.controller.state === SYSTEM_STATES.LOCAL
                         ? 'bg-primary text-light'
