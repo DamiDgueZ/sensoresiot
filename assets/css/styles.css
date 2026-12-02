@@ -20,6 +20,18 @@ input:focus-visible,
     outline-offset: 2px;
 }
 
+/* Evitar que el scroll táctil cancele el armado o seleccione texto */
+#btn-hold-armar {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+#inline-estado-armado {
+    font-family: var(--bs-font-monospace, monospace);
+    letter-spacing: 0.03em;
+}
+
 /* Representación gráfica del teléfono */
 .phone-stage {
     height: 128px;

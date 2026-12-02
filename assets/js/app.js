@@ -89,10 +89,18 @@ class SensorIotApp {
         this.btnAplicarVehiculo?.addEventListener('click', () => this._applyVehicleId());
         this.btnLimpiarLog?.addEventListener('click', () => this.ui.clearLog());
 
-        // Habilitación mantenida (pointerdown / pointerup / pointercancel / pointerleave)
+        // Habilitación mantenida con captura de puntero para evitar que el scroll suelte el armado
         if (this.btnHoldArmar) {
+            let activePointerId = null;
+
             const pressHandler = (e) => {
                 e.preventDefault();
+                if (activePointerId !== null) return;
+                activePointerId = e.pointerId;
+                try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                } catch (_) {}
+
                 const snap = this.sensors.getSnapshot();
                 this.controller.setHoldActive(true, snap, {
                     hasSensors: this.sensors.active && snap.orientationFresh,
@@ -102,7 +110,16 @@ class SensorIotApp {
                 this._syncActionButtons();
             };
 
-            const releaseHandler = () => {
+            const releaseHandler = (e) => {
+                if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) {
+                    return;
+                }
+                if (activePointerId !== null) {
+                    try {
+                        this.btnHoldArmar.releasePointerCapture(activePointerId);
+                    } catch (_) {}
+                    activePointerId = null;
+                }
                 this.controller.setHoldActive(false, this.sensors.getSnapshot(), {
                     canSendStop: this.ws.status === 'connected'
                 });
@@ -110,13 +127,9 @@ class SensorIotApp {
             };
 
             this.btnHoldArmar.addEventListener('pointerdown', pressHandler);
-            window.addEventListener('pointerup', releaseHandler);
-            window.addEventListener('pointercancel', releaseHandler);
-            this.btnHoldArmar.addEventListener('pointerleave', (e) => {
-                if (this.controller.holdActive && e.buttons === 0) {
-                    releaseHandler();
-                }
-            });
+            this.btnHoldArmar.addEventListener('pointerup', releaseHandler);
+            this.btnHoldArmar.addEventListener('pointercancel', releaseHandler);
+            this.btnHoldArmar.addEventListener('lostpointercapture', releaseHandler);
         }
 
         // Controles táctiles de mecanismos restantes del catálogo
@@ -422,6 +435,19 @@ class SensorIotApp {
         if (this.btnHoldArmar) {
             this.btnHoldArmar.disabled = isLocal || !wssConnected || !sensorsReady;
         }
+
+        const inlineState = document.getElementById('inline-estado-armado');
+        if (inlineState) {
+            inlineState.textContent = this.controller.state;
+            inlineState.className = 'badge px-2 py-2 align-self-center ' + (
+                this.controller.state === SYSTEM_STATES.ARMED || this.controller.state === SYSTEM_STATES.SENDING
+                    ? 'bg-success text-dark'
+                    : this.controller.state === SYSTEM_STATES.LOCAL
+                        ? 'bg-primary text-light'
+                        : 'bg-warning text-dark'
+            );
+        }
+
         document.querySelectorAll('[data-cmd-key]').forEach((btn) => {
             btn.disabled = isLocal || !wssConnected;
         });
